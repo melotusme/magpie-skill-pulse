@@ -306,7 +306,7 @@ const skillsTable = createDataTable({
       page: String(page),
       pageSize: String(pageSize),
     })
-    return apiFetch(`/api/skills?${qs}`)
+    return apiFetch(`api/skills?${qs}`)
   },
 })
 
@@ -379,7 +379,7 @@ const eventsTable = createDataTable({
       page: String(page),
       pageSize: String(pageSize),
     })
-    return apiFetch(`/api/events?${qs}`)
+    return apiFetch(`api/events?${qs}`)
   },
 })
 
@@ -397,7 +397,7 @@ function openSkillEvents(skillName) {
 
 async function loadOverview() {
   const qs = new URLSearchParams({ days: String(globalState.days), agent: globalState.agent })
-  const data = await apiFetch(`/api/overview?${qs}`)
+  const data = await apiFetch(`api/overview?${qs}`)
   updateGlobalAgentSelect(data.availableAgents || [])
 
   const k = data.kpis
@@ -444,7 +444,7 @@ document.getElementById("refresh-btn").addEventListener("click", async (e) => {
   btn.disabled = true
   btn.textContent = dict.refreshing
   try {
-    await apiFetch("/api/refresh", { method: "POST" })
+    await apiFetch("api/refresh", { method: "POST" })
     await reloadAll()
   } finally {
     btn.disabled = false

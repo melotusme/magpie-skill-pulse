@@ -180,19 +180,26 @@ export function createHandler(options = {}) {
 }
 
 export function serve(options = {}) {
-  const port = Number(options.port) > 0 ? Number(options.port) : DEFAULT_PORT
-  const handler = createHandler({ ...options, port })
+  const requestedPort = options.port === 0 ? 0 : (Number(options.port) > 0 ? Number(options.port) : DEFAULT_PORT)
+  const handler = createHandler({ ...options, port: requestedPort })
   const server = createServer(handler)
 
   const ready = new Promise((resolve) => {
-    server.once("error", (err) => {
-      console.error(`[skill-pulse] failed to bind 127.0.0.1:${port}:`, err.message)
-      resolve(null)
-    })
-    server.listen(port, "127.0.0.1", () => {
+    let tries = 0
+    const attempt = () => server.listen(requestedPort, "127.0.0.1")
+    server.on("listening", () => {
       const addr = server.address()
-      resolve(typeof addr === "object" && addr ? addr.port : port)
+      resolve(typeof addr === "object" && addr ? addr.port : requestedPort)
     })
+    server.on("error", (err) => {
+      if (err.code === "EADDRINUSE" && requestedPort !== 0 && tries++ < 30) {
+        setTimeout(attempt, 2000)
+      } else {
+        console.error(`[skill-pulse] failed to bind 127.0.0.1:${requestedPort}:`, err.message)
+        resolve(null)
+      }
+    })
+    attempt()
   })
 
   return {
