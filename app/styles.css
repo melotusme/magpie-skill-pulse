@@ -336,6 +336,15 @@ h1 {
 
 .hidden { display: none !important; }
 
+.error-banner {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-soft);
+  color: var(--warn);
+  border: 1px solid var(--warn);
+  font-size: 12.5px;
+}
+
 /* Reusable DataTable styles */
 .dt-toolbar {
   display: flex;

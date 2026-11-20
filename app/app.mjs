@@ -51,20 +51,43 @@ function esc(s) {
     .replaceAll('"', "&quot;")
 }
 
+function safeSessionGet(key) {
+  try { return sessionStorage.getItem(key) } catch { return null }
+}
+function safeSessionSet(key, val) {
+  try { sessionStorage.setItem(key, val) } catch {}
+}
+function safeSessionRemove(key) {
+  try { sessionStorage.removeItem(key) } catch {}
+}
+
+function showError(msg) {
+  const el = document.getElementById("error-banner")
+  if (!el) return
+  if (!msg) {
+    el.classList.add("hidden")
+    el.textContent = ""
+  } else {
+    el.textContent = msg
+    el.classList.remove("hidden")
+  }
+}
+
 async function apiFetch(path, { method = "GET" } = {}) {
   const sep = path.includes("?") ? "&" : "?"
   const url = `${path}${sep}k=${encodeURIComponent(TOKEN)}`
   const res = await fetch(url, { method })
   if (res.status === 403) {
     // Service restarted and rotated its token — reload once to get fresh HTML token
-    if (!sessionStorage.getItem("sp_reloaded")) {
-      sessionStorage.setItem("sp_reloaded", "1")
+    if (!safeSessionGet("sp_reloaded")) {
+      safeSessionSet("sp_reloaded", "1")
       location.reload()
     }
     throw new Error("invalid_token")
   }
-  sessionStorage.removeItem("sp_reloaded")
+  safeSessionRemove("sp_reloaded")
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  showError("")
   return res.json()
 }
 
@@ -510,11 +533,15 @@ async function loadOverview() {
 }
 
 async function reloadAll() {
-  await Promise.all([
-    loadOverview(),
-    skillsTable.resetPageAndReload(),
-    eventsTable.resetPageAndReload(),
-  ])
+  try {
+    await Promise.all([
+      loadOverview(),
+      skillsTable.resetPageAndReload(),
+      eventsTable.resetPageAndReload(),
+    ])
+  } catch (err) {
+    showError(`加载数据失败: ${err?.message || err}`)
+  }
 }
 
 // Wire global controls
