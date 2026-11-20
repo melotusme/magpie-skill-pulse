@@ -3,7 +3,26 @@
 // Never stores prompts, messages, tool arguments, or credentials — only skill names & metadata.
 import { createHash } from "node:crypto"
 import { appendGatewayEvent } from "./lib/hooks-store.mjs"
-import { extractSkillsFromPath, normalizeSkillName } from "./lib/scanner.mjs"
+import { detectTriggerMode, extractSkillsFromPath, normalizeSkillName } from "./lib/scanner.mjs"
+
+function extractLastUserText(reqBody) {
+  if (!reqBody || typeof reqBody !== "object") return ""
+  // Anthropic / OpenAI Chat: messages[]
+  const msgs = Array.isArray(reqBody.messages) ? reqBody.messages : Array.isArray(reqBody.input) ? reqBody.input : []
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    const m = msgs[i]
+    if (!m || m.role !== "user") continue
+    if (typeof m.content === "string" && m.content.trim()) return m.content
+    if (Array.isArray(m.content)) {
+      const txt = m.content
+        .filter((b) => b && (b.type === "text" || b.type === "input_text") && typeof b.text === "string")
+        .map((b) => b.text)
+        .join("\n")
+      if (txt.trim()) return txt
+    }
+  }
+  return ""
+}
 
 function extractFromReply(reply) {
   const found = []
@@ -84,12 +103,17 @@ export async function onResponse(reply, ctx) {
     const rawSid = String(ctx?.session || ctx?.sessionId || ctx?.requestId || "")
     const sessionId = createHash("sha256").update(`${agent}:${rawSid}`).digest("hex").slice(0, 16)
     const ts = Date.now()
+    const lastUserText = extractLastUserText(ctx?.request)
     const seen = new Set()
 
     for (const hit of hits) {
       if (seen.has(hit.skill)) continue
       seen.add(hit.skill)
-      await appendGatewayEvent({ ts, agent, skill: hit.skill, sessionId, project: "", method: hit.method }, opts)
+      const triggerMode = detectTriggerMode(lastUserText, hit.skill)
+      await appendGatewayEvent(
+        { ts, agent, skill: hit.skill, sessionId, project: "", method: hit.method, triggerMode },
+        opts
+      )
     }
   } catch {
     // Best-effort telemetry: never affect gateway responses

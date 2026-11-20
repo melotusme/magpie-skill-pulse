@@ -177,6 +177,97 @@ test("CRUD lifecycle: new-skill grace period, rename aliases, deleted scope, and
   assert.equal(g3.status, "unused")
 })
 
+test("manual vs auto trigger detection across Claude, Codex, Antigravity, and Gateway hook", async () => {
+  const root = await mkdtemp(join(tmpdir(), "skill-pulse-mode-"))
+  try {
+    const magpieDir = join(root, ".config", "magpie")
+    await mkdir(magpieDir, { recursive: true })
+    await writeFile(
+      join(magpieDir, "library.json"),
+      JSON.stringify({
+        skills: [
+          { name: "alpha-skill", agents: ["claude", "codex"] },
+          { name: "beta-skill", agents: ["claude", "codex"] },
+        ],
+      })
+    )
+    const now = Date.now()
+    // Claude: slash command <command-name>/alpha-skill</command-name> (manual), /model ignored, plus auto Skill tool
+    const cDir = join(root, ".claude", "projects", "p1")
+    await mkdir(cDir, { recursive: true })
+    await writeFile(
+      join(cDir, "s.jsonl"),
+      [
+        JSON.stringify({
+          type: "user",
+          timestamp: new Date(now - 5000).toISOString(),
+          sessionId: "s1",
+          message: { content: "<command-name>/model</command-name> <command-name>/alpha-skill</command-name>" },
+        }),
+        JSON.stringify({
+          type: "user",
+          timestamp: new Date(now - 4000).toISOString(),
+          sessionId: "s1",
+          message: { content: "please summarize this repo" },
+        }),
+        JSON.stringify({
+          type: "assistant",
+          timestamp: new Date(now - 3000).toISOString(),
+          sessionId: "s1",
+          message: { content: [{ type: "tool_use", id: "t1", name: "Skill", input: { skill: "beta-skill" } }] },
+        }),
+      ].join("\n")
+    )
+
+    // Codex: $beta-skill (manual)
+    const xDir = join(root, ".codex", "sessions", "2026")
+    await mkdir(xDir, { recursive: true })
+    await writeFile(
+      join(xDir, "r.jsonl"),
+      [
+        JSON.stringify({ type: "event_msg", payload: { type: "user_message", message: "run $beta-skill now" } }),
+        JSON.stringify({
+          type: "response_item",
+          timestamp: new Date(now - 2000).toISOString(),
+          payload: { type: "custom_tool_call", call_id: "c1", name: "exec", input: "read /skills/beta-skill/SKILL.md" },
+        }),
+      ].join("\n")
+    )
+
+    // Gateway hook: explicit user mention -> manual
+    await onResponse(
+      { content: [{ type: "tool_use", name: "Skill", input: { skill: "alpha-skill" } }] },
+      {
+        agent: "cursor",
+        sessionId: "gw-m",
+        request: { messages: [{ role: "user", content: "use /alpha-skill for this" }] },
+        options: { homeDir: root },
+      }
+    )
+
+    const lib = await loadLibrarySkills({ homeDir: root })
+    const events = await createScanner({ homeDir: root }).scan({
+      force: true,
+      knownSkills: new Set(lib.map((s) => s.name)),
+    })
+
+    // alpha-skill: claude slash (manual) + cursor gateway (manual) = 2 manual
+    // beta-skill: claude auto (1 auto) + codex $beta-skill (1 manual) = 1 manual, 1 auto
+    // /model must NOT appear
+    assert.equal(events.some((e) => e.skill === "model"), false)
+
+    const ovAll = buildOverview(lib, events, { days: 30, scope: "installed" })
+    assert.equal(ovAll.kpis.manualTriggers, 3)
+    assert.equal(ovAll.kpis.autoTriggers, 1)
+
+    const manualOnly = querySkillsPage(lib, events, { days: 30, scope: "installed", triggerMode: "manual" })
+    assert.equal(manualOnly.items.find((r) => r.name === "alpha-skill").manualTriggers, 2)
+    assert.equal(manualOnly.items.find((r) => r.name === "beta-skill").autoTriggers, 0)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test("gateway hook is strictly read-only and captures Anthropic Skill tool_use", async () => {
   const { root } = await makeTempEnv()
   try {

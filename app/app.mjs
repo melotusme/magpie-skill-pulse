@@ -27,7 +27,10 @@ function loadGlobalPrefs() {
 }
 function saveGlobalPrefs(st) {
   try {
-    localStorage.setItem(GLOBAL_PREFS_KEY, JSON.stringify({ days: st.days, scope: st.scope, agent: st.agent }))
+    localStorage.setItem(
+      GLOBAL_PREFS_KEY,
+      JSON.stringify({ days: st.days, scope: st.scope, triggerMode: st.triggerMode, agent: st.agent })
+    )
   } catch {}
 }
 
@@ -35,6 +38,7 @@ const savedGlobal = loadGlobalPrefs()
 const globalState = {
   days: [0, 7, 30, 90].includes(Number(savedGlobal.days)) ? Number(savedGlobal.days) : 30,
   scope: ["installed", "enabled", "all", "deleted"].includes(savedGlobal.scope) ? savedGlobal.scope : "installed",
+  triggerMode: ["all", "manual", "auto"].includes(savedGlobal.triggerMode) ? savedGlobal.triggerMode : "all",
   agent: typeof savedGlobal.agent === "string" ? savedGlobal.agent : "all",
   activeTab: "skills",
 }
@@ -123,6 +127,14 @@ function initStaticText() {
     ["deleted", dict.scopeDeleted],
   ].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")
   scopeEl.value = globalState.scope
+
+  const modeEl = document.getElementById("global-mode")
+  modeEl.innerHTML = [
+    ["all", dict.modeAll],
+    ["manual", dict.modeManual],
+    ["auto", dict.modeAuto],
+  ].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")
+  modeEl.value = globalState.triggerMode
 }
 
 function renderTopChart(topSkills) {
@@ -298,6 +310,15 @@ const skillsTable = createDataTable({
       render: (r) => `<span class="mono">${r.triggers}</span>`,
     },
     {
+      key: "manualTriggers",
+      label: dict.colModeRatio,
+      sortable: true,
+      align: "right",
+      render: (r) => r.triggers > 0
+        ? `<span class="mode-split"><span class="m-num">${r.manualTriggers}</span> / <span class="a-num">${r.autoTriggers}</span></span>`
+        : `<span class="repo-sub">-</span>`,
+    },
+    {
       key: "topAgent",
       label: dict.colTopAgent,
       render: (r) => r.topAgent ? `<span class="agent-pill">${esc(r.topAgent)}</span>` : `<span class="repo-sub">-</span>`,
@@ -339,6 +360,7 @@ const skillsTable = createDataTable({
     const qs = new URLSearchParams({
       days: String(globalState.days),
       scope: globalState.scope,
+      triggerMode: globalState.triggerMode,
       agent: globalState.agent,
       q,
       category: filters.category,
@@ -397,6 +419,15 @@ const eventsTable = createDataTable({
       render: (e) => `<span class="agent-pill">${esc(e.agent)}</span>`,
     },
     {
+      key: "triggerMode",
+      label: dict.colTriggerMode,
+      sortable: true,
+      defaultOrder: "asc",
+      render: (e) => e.triggerMode === "manual"
+        ? `<span class="badge badge-manual">${esc(dict.modeManualTag)}</span>`
+        : `<span class="badge badge-auto">${esc(dict.modeAutoTag)}</span>`,
+    },
+    {
       key: "method",
       label: dict.colMethod,
       sortable: true,
@@ -415,6 +446,7 @@ const eventsTable = createDataTable({
     const qs = new URLSearchParams({
       days: String(globalState.days),
       scope: globalState.scope,
+      triggerMode: globalState.triggerMode,
       agent: globalState.agent,
       skill: extra.skill || "",
       q,
@@ -443,6 +475,7 @@ async function loadOverview() {
   const qs = new URLSearchParams({
     days: String(globalState.days),
     scope: globalState.scope,
+    triggerMode: globalState.triggerMode,
     agent: globalState.agent,
   })
   const data = await apiFetch(`api/overview?${qs}`)
@@ -468,7 +501,8 @@ async function loadOverview() {
     ? dict.kpiNewNote(k.newEnabledCount)
     : (k.totalEnabled ? `${100 - pct}%` : "-")
   document.getElementById("val-triggers").textContent = `${k.totalTriggers} / ${k.totalSessions}`
-  document.getElementById("sub-triggers").textContent = `${dict.triggersUnit} / ${dict.sessionsUnit}`
+  const manualPct = k.totalTriggers ? Math.round((k.manualTriggers / k.totalTriggers) * 100) : 0
+  document.getElementById("sub-triggers").textContent = dict.modeSummary(k.manualTriggers, manualPct, k.autoTriggers)
 
   renderTopChart(data.topSkills || [])
   renderTrendChart(data.dailyTrend || [])
@@ -496,6 +530,12 @@ document.querySelectorAll("#days-control button").forEach((btn) => {
 
 document.getElementById("global-scope").addEventListener("change", (e) => {
   globalState.scope = e.target.value
+  saveGlobalPrefs(globalState)
+  reloadAll()
+})
+
+document.getElementById("global-mode").addEventListener("change", (e) => {
+  globalState.triggerMode = e.target.value
   saveGlobalPrefs(globalState)
   reloadAll()
 })

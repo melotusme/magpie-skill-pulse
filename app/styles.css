@@ -488,6 +488,11 @@ th.sortable.active .dt-sort-arrow { opacity: 1; }
 html[data-theme="dark"] .badge-new { color: #38bdf8; }
 .badge-unused { background: var(--warn-soft); color: var(--warn); }
 .badge-disabled, .badge-uninstalled { background: var(--muted-badge); color: var(--fg-muted); }
+.badge-manual { background: var(--accent-soft); color: var(--accent); }
+.badge-auto { background: var(--ok-soft); color: var(--ok); }
+.mode-split { font-variant-numeric: tabular-nums; font-size: 12px; white-space: nowrap; }
+.mode-split .m-num { color: var(--accent); font-weight: 600; }
+.mode-split .a-num { color: var(--ok); font-weight: 500; }
 
 .mini-btn {
   border: 1px solid var(--border);

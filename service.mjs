@@ -98,18 +98,23 @@ export function createHandler(options = {}) {
         }
 
         if (url.pathname === "/api/refresh" && req.method === "POST") {
-          const [lib, events] = await Promise.all([loadLibrarySkills(options), scanner.scan({ force: true })])
+          const lib = await loadLibrarySkills(options)
+          const knownSkills = new Set(lib.map((s) => s.name))
+          const events = await scanner.scan({ force: true, knownSkills })
           return sendJson(res, 200, { ok: true, skills: lib.length, events: events.length })
         }
 
         if (req.method !== "GET") return sendText(res, 405, "method not allowed")
 
-        const [lib, events] = await Promise.all([loadLibrarySkills(options), scanner.scan()])
+        const lib = await loadLibrarySkills(options)
+        const knownSkills = new Set(lib.map((s) => s.name))
+        const events = await scanner.scan({ knownSkills })
         const sp = url.searchParams
         const common = {
           days: sp.get("days") ?? 30,
           agent: sp.get("agent") || "all",
           scope: sp.get("scope") || "installed",
+          triggerMode: sp.get("triggerMode") || "all",
           aliases: options.aliases || {},
           newSkillGraceDays: options.newSkillGraceDays ?? 7,
         }
