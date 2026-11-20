@@ -484,6 +484,8 @@ th.sortable.active .dt-sort-arrow { opacity: 1; }
 
 .badge-active { background: var(--ok-soft); color: var(--ok); }
 .badge-occasional { background: var(--accent-soft); color: var(--accent); }
+.badge-new { background: rgba(14, 165, 233, 0.14); color: #0284c7; }
+html[data-theme="dark"] .badge-new { color: #38bdf8; }
 .badge-unused { background: var(--warn-soft); color: var(--warn); }
 .badge-disabled, .badge-uninstalled { background: var(--muted-badge); color: var(--fg-muted); }
 

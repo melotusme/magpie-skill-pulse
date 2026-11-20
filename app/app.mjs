@@ -15,9 +15,27 @@ if (themeParam === "dark" || themeParam === "light") {
 }
 document.documentElement.lang = lang === "zh" ? "zh-CN" : "en"
 
+const GLOBAL_PREFS_KEY = "skill-pulse.global"
+function loadGlobalPrefs() {
+  try {
+    const raw = localStorage.getItem(GLOBAL_PREFS_KEY)
+    if (!raw) return {}
+    return JSON.parse(raw) || {}
+  } catch {
+    return {}
+  }
+}
+function saveGlobalPrefs(st) {
+  try {
+    localStorage.setItem(GLOBAL_PREFS_KEY, JSON.stringify({ days: st.days, scope: st.scope, agent: st.agent }))
+  } catch {}
+}
+
+const savedGlobal = loadGlobalPrefs()
 const globalState = {
-  days: 30,
-  agent: "all",
+  days: [0, 7, 30, 90].includes(Number(savedGlobal.days)) ? Number(savedGlobal.days) : 30,
+  scope: ["installed", "enabled", "all", "deleted"].includes(savedGlobal.scope) ? savedGlobal.scope : "installed",
+  agent: typeof savedGlobal.agent === "string" ? savedGlobal.agent : "all",
   activeTab: "skills",
 }
 
@@ -57,6 +75,7 @@ function statusBadge(status) {
   const map = {
     active: [dict.statusActive, "badge-active"],
     occasional: [dict.statusOccasional, "badge-occasional"],
+    new: [dict.statusNew, "badge-new"],
     unused: [dict.statusUnused, "badge-unused"],
     disabled: [dict.statusDisabled, "badge-disabled"],
     uninstalled: [dict.statusUninstalled, "badge-uninstalled"],
@@ -91,7 +110,19 @@ function initStaticText() {
 
   const dayBtns = document.querySelectorAll("#days-control button")
   const dayLabels = { "7": dict.days7, "30": dict.days30, "90": dict.days90, "0": dict.daysAll }
-  for (const b of dayBtns) b.textContent = dayLabels[b.dataset.days] || b.dataset.days
+  for (const b of dayBtns) {
+    b.textContent = dayLabels[b.dataset.days] || b.dataset.days
+    b.classList.toggle("active", Number(b.dataset.days) === globalState.days)
+  }
+
+  const scopeEl = document.getElementById("global-scope")
+  scopeEl.innerHTML = [
+    ["installed", dict.scopeInstalled],
+    ["enabled", dict.scopeEnabled],
+    ["all", dict.scopeAll],
+    ["deleted", dict.scopeDeleted],
+  ].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join("")
+  scopeEl.value = globalState.scope
 }
 
 function renderTopChart(topSkills) {
@@ -214,10 +245,15 @@ const skillsTable = createDataTable({
         { value: "all", label: dict.statusAll },
         { value: "active", label: dict.statusActive },
         { value: "occasional", label: dict.statusOccasional },
+        { value: "new", label: dict.statusNew },
         { value: "unused", label: dict.statusUnused },
         { value: "disabled", label: dict.statusDisabled },
         { value: "uninstalled", label: dict.statusUninstalled },
       ],
+    },
+    {
+      key: "prefix",
+      options: [{ value: "all", label: dict.prefixAll }],
     },
   ],
   columns: [
@@ -226,7 +262,12 @@ const skillsTable = createDataTable({
       label: dict.colSkill,
       sortable: true,
       defaultOrder: "asc",
-      render: (r) => `<span class="mono">${esc(r.name)}</span>${r.repo ? `<span class="repo-sub">${esc(r.repo)}</span>` : ""}`,
+      render: (r) => {
+        const sub = []
+        if (r.repo) sub.push(r.repo)
+        if (r.mergedFrom?.length) sub.push(dict.mergedFrom(r.mergedFrom.join(", ")))
+        return `<span class="mono">${esc(r.name)}</span>${sub.length ? `<span class="repo-sub">${esc(sub.join(" · "))}</span>` : ""}`
+      },
     },
     {
       key: "category",
@@ -297,10 +338,12 @@ const skillsTable = createDataTable({
   fetchPage: async ({ q, filters, sortBy, order, page, pageSize }) => {
     const qs = new URLSearchParams({
       days: String(globalState.days),
+      scope: globalState.scope,
       agent: globalState.agent,
       q,
       category: filters.category,
       status: filters.status,
+      prefix: filters.prefix,
       sortBy,
       order,
       page: String(page),
@@ -371,6 +414,7 @@ const eventsTable = createDataTable({
   fetchPage: async ({ q, extra, sortBy, order, page, pageSize }) => {
     const qs = new URLSearchParams({
       days: String(globalState.days),
+      scope: globalState.scope,
       agent: globalState.agent,
       skill: extra.skill || "",
       q,
@@ -396,18 +440,33 @@ function openSkillEvents(skillName) {
 }
 
 async function loadOverview() {
-  const qs = new URLSearchParams({ days: String(globalState.days), agent: globalState.agent })
+  const qs = new URLSearchParams({
+    days: String(globalState.days),
+    scope: globalState.scope,
+    agent: globalState.agent,
+  })
   const data = await apiFetch(`api/overview?${qs}`)
   updateGlobalAgentSelect(data.availableAgents || [])
 
+  const groups = data.prefixGroups || []
+  skillsTable.updateFilterOptions("prefix", [
+    { value: "all", label: dict.prefixAll },
+    ...groups.map((g) => ({ value: g.prefix, label: `${g.prefix}* (${g.count})` })),
+    { value: "__other__", label: dict.prefixOther },
+  ])
+
   const k = data.kpis
   document.getElementById("val-installed").textContent = `${k.totalInstalled} / ${k.totalEnabled}`
-  document.getElementById("sub-installed").textContent = k.topSkill ? `Top: ${k.topSkill} (${k.topSkillSessions} ${dict.sessionsUnit})` : "-"
+  document.getElementById("sub-installed").textContent = k.deletedWithHistoryCount
+    ? dict.kpiDeletedNote(k.deletedWithHistoryCount)
+    : (k.topSkill ? `Top: ${k.topSkill} (${k.topSkillSessions} ${dict.sessionsUnit})` : "-")
   document.getElementById("val-used").textContent = String(k.usedEnabledCount)
   const pct = k.totalEnabled ? Math.round((k.usedEnabledCount / k.totalEnabled) * 100) : 0
   document.getElementById("sub-used").textContent = `${pct}%`
   document.getElementById("val-unused").textContent = String(k.unusedEnabledCount)
-  document.getElementById("sub-unused").textContent = k.totalEnabled ? `${100 - pct}%` : "-"
+  document.getElementById("sub-unused").textContent = k.newEnabledCount
+    ? dict.kpiNewNote(k.newEnabledCount)
+    : (k.totalEnabled ? `${100 - pct}%` : "-")
   document.getElementById("val-triggers").textContent = `${k.totalTriggers} / ${k.totalSessions}`
   document.getElementById("sub-triggers").textContent = `${dict.triggersUnit} / ${dict.sessionsUnit}`
 
@@ -430,12 +489,20 @@ document.querySelectorAll("#days-control button").forEach((btn) => {
     document.querySelectorAll("#days-control button").forEach((b) => b.classList.remove("active"))
     btn.classList.add("active")
     globalState.days = Number(btn.dataset.days)
+    saveGlobalPrefs(globalState)
     reloadAll()
   })
 })
 
+document.getElementById("global-scope").addEventListener("change", (e) => {
+  globalState.scope = e.target.value
+  saveGlobalPrefs(globalState)
+  reloadAll()
+})
+
 document.getElementById("global-agent").addEventListener("change", (e) => {
   globalState.agent = e.target.value
+  saveGlobalPrefs(globalState)
   reloadAll()
 })
 

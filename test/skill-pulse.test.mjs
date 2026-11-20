@@ -126,11 +126,55 @@ test("scanner extracts real tool calls and ignores system prompt noise", async (
     assert.equal(page.total, 1)
     assert.equal(page.items[0].name, "gamma-unused")
 
-    const evPage = queryEventsPage(events, { skill: "alpha-skill", page: 1, pageSize: 10 })
+    const evPage = queryEventsPage(lib, events, { skill: "alpha-skill", page: 1, pageSize: 10 })
     assert.equal(evPage.total, 2)
   } finally {
     await rm(root, { recursive: true, force: true })
   }
+})
+
+test("CRUD lifecycle: new-skill grace period, rename aliases, deleted scope, and dynamic prefix filter", () => {
+  const now = Date.now()
+  const tenDaysAgo = now - 10 * 86_400_000
+  const twoDaysAgo = now - 2 * 86_400_000
+
+  const lib = [
+    { name: "grp-one", category: "local", repo: "", enabled: true, agentsCount: 5, installedAt: tenDaysAgo },
+    { name: "grp-two", category: "local", repo: "", enabled: true, agentsCount: 5, installedAt: twoDaysAgo },
+    { name: "grp-three", category: "local", repo: "", enabled: true, agentsCount: 5, installedAt: tenDaysAgo },
+    { name: "solo-off", category: "github", repo: "x/y", enabled: false, agentsCount: 0, installedAt: tenDaysAgo },
+  ]
+  const events = [
+    // Renamed old skill -> should merge into grp-one
+    { ts: now - 3600_000, agent: "claude", skill: "grp-one-old", sessionId: "s1", project: "p", method: "Skill" },
+    // Deleted skill with history
+    { ts: now - 1800_000, agent: "codex", skill: "removed-skill", sessionId: "s2", project: "p", method: "exec" },
+  ]
+  const aliases = { "grp-one-old": "grp-one" }
+
+  // 1. Scope=installed hides deleted skill from overview & table
+  const ovInstalled = buildOverview(lib, events, { days: 30, scope: "installed", aliases, newSkillGraceDays: 7, nowMs: now })
+  assert.equal(ovInstalled.kpis.totalTriggers, 1) // only merged grp-one
+  assert.equal(ovInstalled.kpis.newEnabledCount, 1) // grp-two (2 days old, 0 hits) -> "new", NOT zombie
+  assert.equal(ovInstalled.kpis.unusedEnabledCount, 1) // grp-three (10 days old, 0 hits) -> true zombie
+  assert.equal(ovInstalled.kpis.deletedWithHistoryCount, 1) // removed-skill noted
+
+  // 2. Scope=deleted isolates removed-skill
+  const deletedPage = querySkillsPage(lib, events, { days: 30, scope: "deleted", aliases, nowMs: now })
+  assert.equal(deletedPage.total, 1)
+  assert.equal(deletedPage.items[0].name, "removed-skill")
+  assert.equal(deletedPage.items[0].status, "uninstalled")
+
+  // 3. Rename alias merges history into grp-one and records mergedFrom
+  const grpPage = querySkillsPage(lib, events, { days: 30, scope: "installed", prefix: "grp-", aliases, nowMs: now })
+  assert.equal(grpPage.total, 3)
+  const g1 = grpPage.items.find((r) => r.name === "grp-one")
+  const g2 = grpPage.items.find((r) => r.name === "grp-two")
+  const g3 = grpPage.items.find((r) => r.name === "grp-three")
+  assert.equal(g1.triggers, 1)
+  assert.deepEqual(g1.mergedFrom, ["grp-one-old"])
+  assert.equal(g2.status, "new")
+  assert.equal(g3.status, "unused")
 })
 
 test("gateway hook is strictly read-only and captures Anthropic Skill tool_use", async () => {

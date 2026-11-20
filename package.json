@@ -42,7 +42,9 @@
       "dataDir": "",
       "libraryPath": "",
       "scanLogs": true,
-      "captureGateway": true
+      "captureGateway": true,
+      "newSkillGraceDays": 7,
+      "aliases": {}
     },
     "permissions": [],
     "summary": {

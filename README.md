@@ -34,5 +34,7 @@ npm run dev
 | `port` | `3498` | 本地服务监听端口（仅 `127.0.0.1`） |
 | `scanLogs` | `true` | 是否增量扫描本机多 Agent 历史日志 |
 | `captureGateway` | `true` | 是否通过只读网关 Hook 实时记录触发 |
+| `newSkillGraceDays` | `7` | 新装 Skill 观察期天数（期内 0 触发标记为「新装观察」而非「僵尸」） |
+| `aliases` | `{}` | Skill 改名历史归并映射，如 `{"old-name": "new-name"}` |
 | `libraryPath` | `""` | 自定义 Magpie `library.json` 路径（留空自动发现） |
 | `dataDir` | `""` | 自定义网关事件存储目录（默认 `~/.config/magpie/skill-pulse`） |

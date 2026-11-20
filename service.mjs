@@ -106,22 +106,26 @@ export function createHandler(options = {}) {
 
         const [lib, events] = await Promise.all([loadLibrarySkills(options), scanner.scan()])
         const sp = url.searchParams
+        const common = {
+          days: sp.get("days") ?? 30,
+          agent: sp.get("agent") || "all",
+          scope: sp.get("scope") || "installed",
+          aliases: options.aliases || {},
+          newSkillGraceDays: options.newSkillGraceDays ?? 7,
+        }
 
         if (url.pathname === "/api/overview") {
-          const data = buildOverview(lib, events, {
-            days: sp.get("days") ?? 30,
-            agent: sp.get("agent") || "all",
-          })
+          const data = buildOverview(lib, events, common)
           return sendJson(res, 200, data)
         }
 
         if (url.pathname === "/api/skills") {
           const data = querySkillsPage(lib, events, {
-            days: sp.get("days") ?? 30,
-            agent: sp.get("agent") || "all",
+            ...common,
             q: sp.get("q") || "",
             category: sp.get("category") || "all",
             status: sp.get("status") || "all",
+            prefix: sp.get("prefix") || "all",
             sortBy: sp.get("sortBy") || "sessions",
             order: sp.get("order") || "desc",
             page: sp.get("page") || "1",
@@ -131,9 +135,8 @@ export function createHandler(options = {}) {
         }
 
         if (url.pathname === "/api/events") {
-          const data = queryEventsPage(events, {
-            days: sp.get("days") ?? 30,
-            agent: sp.get("agent") || "all",
+          const data = queryEventsPage(lib, events, {
+            ...common,
             skill: sp.get("skill") || "",
             q: sp.get("q") || "",
             sortBy: sp.get("sortBy") || "ts",
