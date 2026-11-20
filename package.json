@@ -43,6 +43,7 @@
       "libraryPath": "",
       "scanLogs": true,
       "captureGateway": true,
+      "includeUnmanaged": true,
       "newSkillGraceDays": 7,
       "aliases": {}
     },

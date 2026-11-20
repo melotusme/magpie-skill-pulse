@@ -116,6 +116,8 @@ function categoryLabel(cat) {
     local: dict.catLocal,
     github: dict.catGithub,
     folder: dict.catFolder,
+    client: dict.catClient,
+    builtin: dict.catBuiltin,
     external: dict.catExternal,
   }
   return map[cat] || cat
@@ -271,6 +273,8 @@ const skillsTable = createDataTable({
         { value: "local", label: dict.catLocal },
         { value: "github", label: dict.catGithub },
         { value: "folder", label: dict.catFolder },
+        { value: "client", label: dict.catClient },
+        { value: "builtin", label: dict.catBuiltin },
         { value: "external", label: dict.catExternal },
       ],
     },
@@ -367,7 +371,7 @@ const skillsTable = createDataTable({
           histBtn.addEventListener("click", () => openSkillEvents(r.name))
           wrap.appendChild(histBtn)
         }
-        if (r.installed && r.enabled) {
+        if (r.installed && r.enabled && r.managedBy === "magpie") {
           const disBtn = document.createElement("button")
           disBtn.type = "button"
           disBtn.className = "mini-btn"

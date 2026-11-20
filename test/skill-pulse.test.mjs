@@ -268,6 +268,58 @@ test("manual vs auto trigger detection across Claude, Codex, Antigravity, and Ga
   }
 })
 
+test("discovers unmanaged client, builtin, and enabled Claude plugin skills without duplicates", async () => {
+  const root = await mkdtemp(join(tmpdir(), "skill-pulse-unmanaged-"))
+  try {
+    const magpieDir = join(root, ".config", "magpie")
+    await mkdir(magpieDir, { recursive: true })
+    await writeFile(
+      join(magpieDir, "library.json"),
+      JSON.stringify({ skills: [{ name: "shared-one", agents: ["claude"] }] })
+    )
+    // Duplicate of Magpie skill in ~/.claude/skills -> must NOT duplicate
+    await mkdir(join(root, ".claude", "skills", "shared-one"), { recursive: true })
+    await writeFile(join(root, ".claude", "skills", "shared-one", "SKILL.md"), "---\nname: shared-one\n---\n")
+    // Unmanaged client-local skill
+    await mkdir(join(root, ".codex", "skills", "codex-custom"), { recursive: true })
+    await writeFile(join(root, ".codex", "skills", "codex-custom", "SKILL.md"), "---\nname: codex-custom\n---\n")
+    // Client built-in skill
+    await mkdir(join(root, ".cursor", "skills-cursor", "cursor-goal"), { recursive: true })
+    await writeFile(join(root, ".cursor", "skills-cursor", "cursor-goal", "SKILL.md"), "---\nname: cursor-goal\n---\n")
+    // Enabled vs disabled Claude plugin skills
+    const enabledPluginPath = join(root, ".claude", "plugins", "cache", "demo", "api-pack", "1.0.0")
+    const disabledPluginPath = join(root, ".claude", "plugins", "cache", "demo", "off-pack", "1.0.0")
+    await mkdir(join(enabledPluginPath, "skills", "api-test"), { recursive: true })
+    await writeFile(join(enabledPluginPath, "skills", "api-test", "SKILL.md"), "---\nname: api-test\n---\n")
+    await mkdir(join(disabledPluginPath, "skills", "noisy-off"), { recursive: true })
+    await writeFile(join(disabledPluginPath, "skills", "noisy-off", "SKILL.md"), "---\nname: noisy-off\n---\n")
+    await writeFile(
+      join(root, ".claude", "settings.json"),
+      JSON.stringify({ enabledPlugins: { "api-pack@demo": true, "off-pack@demo": false } })
+    )
+    await writeFile(
+      join(root, ".claude", "plugins", "installed_plugins.json"),
+      JSON.stringify({
+        plugins: {
+          "api-pack@demo": [{ installPath: enabledPluginPath }],
+          "off-pack@demo": [{ installPath: disabledPluginPath }],
+        },
+      })
+    )
+
+    const lib = await loadLibrarySkills({ homeDir: root })
+    const map = new Map(lib.map((s) => [s.name, s]))
+    assert.equal(lib.length, 4)
+    assert.equal(map.get("shared-one").managedBy, "magpie")
+    assert.equal(map.get("codex-custom").category, "client")
+    assert.equal(map.get("cursor-goal").category, "builtin")
+    assert.equal(map.get("api-test").category, "client")
+    assert.equal(map.has("noisy-off"), false)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test("gateway hook is strictly read-only and captures Anthropic Skill tool_use", async () => {
   const { root } = await makeTempEnv()
   try {
