@@ -1,0 +1,57 @@
+{
+  "name": "magpie-page-skill-pulse",
+  "version": "0.1.0",
+  "description": "Skill Pulse: a local-only Magpie plugin page & read-only hook that tracks which Agent Skills are actually triggered across Claude Code, Codex, Antigravity, OpenCode, Pi, and Muse.",
+  "type": "module",
+  "main": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "skill-pulse.hooks.mjs",
+    "service.mjs",
+    "lib",
+    "page",
+    "app",
+    "README.md"
+  ],
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "skills",
+    "analytics",
+    "claude-code",
+    "codex"
+  ],
+  "license": "MIT",
+  "magpie": {
+    "hooks": "./skill-pulse.hooks.mjs",
+    "page": {
+      "title": "Skill Pulse",
+      "titles": {
+        "zh": "技能统计",
+        "zh-TW": "技能統計"
+      },
+      "file": "page/index.html",
+      "icon": "page/icon.svg",
+      "service": {
+        "port": 3498,
+        "option": "port"
+      }
+    },
+    "options": {
+      "port": 3498,
+      "dataDir": "",
+      "libraryPath": "",
+      "scanLogs": true,
+      "captureGateway": true
+    },
+    "permissions": [],
+    "summary": {
+      "en": "Track which Skills are actually triggered across local coding agents (Claude Code, Codex, Antigravity, OpenCode, Pi, Muse) and spot unused skills.",
+      "zh": "统计本机多 Agent（Claude Code、Codex、Antigravity、OpenCode、Pi、Muse）中每个 Skill 的真实触发频次与最近使用时间，快速识别常用与 0 触发僵尸技能。"
+    }
+  },
+  "scripts": {
+    "dev": "node service.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

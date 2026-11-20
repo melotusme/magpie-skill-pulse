@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Skill Pulse</title>
+  <link rel="stylesheet" href="styles.css">
+  <script>window.__SKILL_PULSE_TOKEN__ = "__SKILL_PULSE_TOKEN__";</script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12h4l2.5-7 4 14 2.5-7H21"/>
+          </svg>
+        </div>
+        <div>
+          <h1 id="page-title">技能统计</h1>
+          <p id="page-subtitle" class="subtitle"></p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="segmented" id="days-control" role="group">
+          <button type="button" data-days="7"></button>
+          <button type="button" data-days="30" class="active"></button>
+          <button type="button" data-days="90"></button>
+          <button type="button" data-days="0"></button>
+        </div>
+        <select id="global-agent" class="ctrl-select"></select>
+        <button type="button" id="refresh-btn" class="ctrl-btn"></button>
+      </div>
+    </header>
+
+    <section class="kpi-grid" id="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label" id="lbl-installed"></div>
+        <div class="kpi-value" id="val-installed">-</div>
+        <div class="kpi-sub" id="sub-installed"></div>
+      </div>
+      <div class="kpi-card clickable" id="card-used">
+        <div class="kpi-label" id="lbl-used"></div>
+        <div class="kpi-value accent" id="val-used">-</div>
+        <div class="kpi-sub" id="sub-used"></div>
+      </div>
+      <div class="kpi-card clickable" id="card-unused">
+        <div class="kpi-label" id="lbl-unused"></div>
+        <div class="kpi-value warn" id="val-unused">-</div>
+        <div class="kpi-sub" id="sub-unused"></div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label" id="lbl-triggers"></div>
+        <div class="kpi-value" id="val-triggers">-</div>
+        <div class="kpi-sub" id="sub-triggers"></div>
+      </div>
+    </section>
+
+    <section class="charts-grid">
+      <article class="panel panel-wide">
+        <div class="panel-head">
+          <h2 id="title-top"></h2>
+        </div>
+        <div id="chart-top" class="bar-list"></div>
+      </article>
+
+      <div class="panel-stack">
+        <article class="panel">
+          <div class="panel-head">
+            <h2 id="title-trend"></h2>
+          </div>
+          <div id="chart-trend" class="trend-wrap"></div>
+        </article>
+
+        <article class="panel">
+          <div class="panel-head">
+            <h2 id="title-agents"></h2>
+          </div>
+          <div id="chart-agents" class="agent-list"></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="panel table-section">
+      <div class="tabs">
+        <button type="button" class="tab active" data-tab="skills" id="tab-skills"></button>
+        <button type="button" class="tab" data-tab="events" id="tab-events"></button>
+      </div>
+      <div id="pane-skills"></div>
+      <div id="pane-events" class="hidden"></div>
+    </section>
+  </div>
+
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>
