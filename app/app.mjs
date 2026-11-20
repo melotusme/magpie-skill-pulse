@@ -1,7 +1,7 @@
 import { detectLang, getDict } from "./i18n.mjs"
 import { createDataTable } from "./data-table.mjs"
 
-const TOKEN = window.__SKILL_PULSE_TOKEN__ || ""
+const TOKEN = document.querySelector('meta[name="skill-pulse-token"]')?.getAttribute("content") || ""
 const lang = detectLang()
 const dict = getDict(lang)
 

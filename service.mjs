@@ -162,7 +162,10 @@ export function createHandler(options = {}) {
       const mime = MIME[ext] || "application/octet-stream"
       if (rel === "index.html") {
         let html = await readFile(target, "utf8")
-        html = html.replace("__SKILL_PULSE_TOKEN__", token)
+        html = html.replace(
+          '<meta name="skill-pulse-token" content="">',
+          `<meta name="skill-pulse-token" content="${token}">`
+        )
         res.writeHead(200, { "Content-Type": mime })
         return res.end(html)
       }

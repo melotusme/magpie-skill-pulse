@@ -169,7 +169,13 @@ test("HTTP service enforces token auth and serves paginated JSON", async () => {
     const unauth = await fetch(`http://127.0.0.1:${port}/api/overview`)
     assert.equal(unauth.status, 403)
 
-    const ok = await fetch(`http://127.0.0.1:${port}/api/skills?k=${token}&page=1&pageSize=10&sortBy=sessions&order=desc`)
+    const htmlRes = await fetch(`http://127.0.0.1:${port}/`)
+    assert.equal(htmlRes.status, 200)
+    const html = await htmlRes.text()
+    const match = html.match(/<meta name="skill-pulse-token" content="([^"]+)">/)
+    assert.ok(match && match[1] === token)
+
+    const ok = await fetch(`http://127.0.0.1:${port}/api/skills?k=${match[1]}&page=1&pageSize=10&sortBy=sessions&order=desc`)
     assert.equal(ok.status, 200)
     const body = await ok.json()
     assert.equal(body.total, 4)
