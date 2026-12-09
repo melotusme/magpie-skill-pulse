@@ -12,6 +12,18 @@
 ## 安装到 Magpie
 
 ```bash
+magpie plugin add github:melotusme/magpie-skill-pulse
+```
+
+后续可通过以下命令更新到最新版本：
+
+```bash
+magpie plugin update
+```
+
+本地开发调试也可通过绝对路径安装：
+
+```bash
 magpie plugin add /absolute/path/to/magpie-skill-pulse
 ```
 
@@ -34,6 +46,7 @@ npm run dev
 | `port` | `3498` | 本地服务监听端口（仅 `127.0.0.1`） |
 | `scanLogs` | `true` | 是否增量扫描本机多 Agent 历史日志 |
 | `captureGateway` | `true` | 是否通过只读网关 Hook 实时记录触发 |
+| `includeUnmanaged` | `true` | 是否统计未托管在 Magpie library 中的本地客户端/内置/Claude 插件 Skill |
 | `newSkillGraceDays` | `7` | 新装 Skill 观察期天数（期内 0 触发标记为「新装观察」而非「僵尸」） |
 | `aliases` | `{}` | Skill 改名历史归并映射，如 `{"old-name": "new-name"}` |
 | `libraryPath` | `""` | 自定义 Magpie `library.json` 路径（留空自动发现） |
